@@ -17,6 +17,9 @@
 #include "menu/PopupChoiceMenu.h"
 #include "menu/MenuErrorMessage.h"
 #include "menu/PocketMenu.h"
+#ifdef HOST
+#include "talk/MsgString9B.h"
+#endif
 #include "sys/ProcProfile.h"
 #include "item/LetterView.h"
 #include "menu/MenuTabBar.h"
@@ -3131,6 +3134,13 @@ void PocketMenu::runChosenAction() {
         PocketMenu_ReturnToIdle(this);
         return;
     }
+#ifdef HOST
+    if (chosenAction == 0x23) {
+        Shared_InventoryItemGrid_ClearSlot(&m_358, PocketMenu_TargetToGridIndex(this, actionTarget));
+        PocketMenu_ReturnToIdle(this);
+        return;
+    }
+#endif
     static Unk_ov096_0229aea8_Fn tbl[34] = {
         &PocketMenu::actionAct00, &PocketMenu::actionAct00,
         &PocketMenu::actionDropItem, &PocketMenu::actionReadLetter,
@@ -3252,6 +3262,15 @@ void PocketMenu::addItemOptions(s32 a) {
                 ChoiceIdList_Add(optionList, 0x1c, 8);
             }
         }
+#ifdef HOST
+        // host-only "Trash" choice: deletes the item (action 0x23, past the game's table); leaves room for Cancel
+        if (ChoiceIdList_Count(optionList) < 4) {
+            MsgString9B t;
+            t.clear();
+            t.append((u8 *)"Trash");
+            PocketMenu_Popup(this)->addCustomRow((PopupChoiceIdList *)optionList, &t, 0x23);
+        }
+#endif
         break;
     case 1:
         ChoiceIdList_Add(optionList, 9, 0x14);
