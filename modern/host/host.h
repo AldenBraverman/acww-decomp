@@ -64,6 +64,7 @@ void host_deliver_irqs(void);
 void pxi7_init(void);
 void pxi7_receive(u32 word);           // a word the ARM9 sent
 void pxi7_send(u32 word);              // a word for the ARM9 (receive FIFO)
+void pxi7_send_after(u32 word, u32 cycles);  // the same, once virtual time has moved on by `cycles`
 void pxi7_sync_written(u32 value);     // IPCSYNC write
 
 // card.c: ROM reads through the ARM9 card registers

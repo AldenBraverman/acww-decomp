@@ -16,6 +16,10 @@
 #define OS_TICK_CYCLES 64u               // the ARM7's OS tick: the 33.5 MHz bus clock / 64
 #define SND_INTERVAL (2728u * OS_TICK_CYCLES)
 #define SND_START_DELAY (0x10000u * OS_TICK_CYCLES)
+// an alarm's message reaches the game this long after it fires: on the DS the stream player refills a buffer block
+// from the card when the block's alarm fires, while the channel is still finishing that block's last samples, and
+// the card read lets them play first. Delivered at once, the refill replaced those samples (a click every block).
+#define SND_ALARM_LATENCY (256u * OS_TICK_CYCLES)
 
 struct SNDWork snd7_work;
 struct SNDSharedWork *snd7_shared;
@@ -205,7 +209,7 @@ static void alarms_run(u64 now) {
     for (int i = 0; i < SND_ALARM_COUNT; i++) {
         struct SNDAlarm *a = &snd7_work.alarms[i];
         while (a->enable && sAlarmDue[i] <= now) {
-            pxi7_send(7 | (u32)(i | a->id << 8) << 6);
+            pxi7_send_after(7 | (u32)(i | a->id << 8) << 6, SND_ALARM_LATENCY);
             if (a->period == 0) { sAlarmDue[i] = ~0ull; break; }
             sAlarmDue[i] += a->period * OS_TICK_CYCLES;
         }

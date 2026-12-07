@@ -6,6 +6,7 @@
 // Channel samples are held between timer steps (no interpolation), as on the DS. Sample data is read from DS
 // memory at mix time, so the game's buffers must stay valid while a channel plays them, as on the DS.
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "snd7.h"
@@ -23,6 +24,7 @@ typedef struct {
     u32 timer;      // counts up from tmr to 0x10000: the next sample
     s32 pos;        // samples (nibbles for ADPCM, header included) since the start; negative: the start delay
     s32 cur;        // the sample being output
+    s32 hist[3];    // the samples before cur, oldest first (ACWW_AUDIO_INTERP)
     s32 adpcm, adpcm_idx, loop_adpcm, loop_adpcm_idx;
     u16 lfsr;
 } ChState;
@@ -64,6 +66,7 @@ void spu_cnt_written(int ch, u32 old) {
         s->timer = spu_ch[ch].tmr;
         s->pos = format_of(ch) == 3 ? -1 : -3;
         s->cur = 0;
+        memset(s->hist, 0, sizeof s->hist);
         s->lfsr = 0x7fff;
     }
 }
@@ -162,6 +165,27 @@ static void next_sample(int ch) {
     }
 }
 
+// ACWW_AUDIO_INTERP: the DS holds each PCM/ADPCM sample until the next one (none, the default); linear and cubic
+// smooth between them, as melonDS's audio interpolation does. The square waves and noise stay held.
+enum { INTERP_NONE, INTERP_LINEAR, INTERP_CUBIC };
+static int interp_mode(void) {
+    static int mode = -1;
+    if (mode < 0) {
+        const char *e = getenv("ACWW_AUDIO_INTERP");
+        mode = !e ? INTERP_NONE : !strcmp(e, "cubic") ? INTERP_CUBIC : !strcmp(e, "linear") ? INTERP_LINEAR : INTERP_NONE;
+    }
+    return mode;
+}
+
+// between hist[2] and cur, `f` of the way (linear); between hist[1] and hist[2] with its neighbours (cubic,
+// Catmull-Rom: one more sample of delay, as it needs the sample after)
+static s32 interpolated(const ChState *s, double f) {
+    if (interp_mode() == INTERP_LINEAR) return (s32)(s->hist[2] + (s->cur - s->hist[2]) * f);
+    double p0 = s->hist[0], p1 = s->hist[1], p2 = s->hist[2], p3 = s->cur;
+    double v = p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)));
+    return v < -0x8000 ? -0x8000 : v > 0x7fff ? 0x7fff : (s32)v;
+}
+
 // one output sample's worth of a channel: its output before pan (sample << shift * volume), 0 when off
 static s32 run_channel(int ch) {
     SpuChannelRegs *r = &spu_ch[ch];
@@ -171,10 +195,18 @@ static s32 run_channel(int ch) {
     s->timer += TIMER_STEP;
     while (s->timer >= 0x10000) {
         s->timer = r->tmr + (s->timer - 0x10000);
+        s->hist[0] = s->hist[1];
+        s->hist[1] = s->hist[2];
+        s->hist[2] = s->cur;
         next_sample(ch);
         if (!(r->cnt & 0x80000000u)) break;
     }
-    return (s->cur << kVolShift[r->cnt >> 8 & 3]) * (s32)(r->cnt & 0x7f);
+    s32 sample = s->cur;
+    if (interp_mode() != INTERP_NONE && format_of(ch) != 3) {
+        u32 period = 0x10000u - r->tmr;
+        sample = interpolated(s, (double)(s->timer - r->tmr) / (period ? period : 1));
+    }
+    return (sample << kVolShift[r->cnt >> 8 & 3]) * (s32)(r->cnt & 0x7f);
 }
 
 static inline void pan_out(int ch, s32 v, s64 *l, s64 *r) {
