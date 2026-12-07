@@ -10,6 +10,18 @@
 #include "player/PlayerInventory.h"
 #include "sys/ClockDateTime.h"
 #include "proto/autoload_2/unk_020e7500.h"
+#ifdef HOST
+// catalog anywhere: the Catalog button opens the order catalog (menu 0x23) with every item listed, and the item picked
+// goes straight into the pockets
+extern "C" int host_catalog_pressed(void);
+extern "C" BOOL gHostCatalogAnywhere;
+BOOL gHostCatalogAnywhere;
+extern "C" BOOL Pocket_AddItem(u16 *a, s32 b);
+extern "C" s32 Pocket_FindEmpty();
+extern "C" void Snd_PlaySe(u32 a);
+extern "C" BOOL MenuCtrl_IsResultOk();
+extern "C" u16 MenuCtrl_GetCatalogItem(void);
+#endif
 #include "proto/autoload_2/unk_020e7fd4.h"
 #include "proto/main/unk_020116e0.h"
 #include "proto/main/unk_0202e840.h"
@@ -209,6 +221,16 @@ BOOL MenuManager::onExecute() {
     MenuCtrl_CreateRequestedMenu();
     MenuScreen_Update();
     if (Stub_ReturnFalse()) return TRUE;
+#ifdef HOST
+    BOOL catalogPressed = host_catalog_pressed();  // (read every frame: a press while busy is dropped)
+    if (gHostCatalogAnywhere && MenuCtrl_IsIdle() && !TalkRequest_IsActive()) {
+        gHostCatalogAnywhere = FALSE;
+        if (MenuCtrl_IsResultOk()) {
+            u16 item = MenuCtrl_GetCatalogItem();
+            Pocket_AddItem(&item, 0);
+        }
+    }
+#endif
     if (Scene_GetCurrent() == 6) return TRUE;
     if (gSoftResetRequested) return TRUE;
     if (TalkRequest_IsActive()) return TRUE;
@@ -221,6 +243,19 @@ BOOL MenuManager::onExecute() {
             MenuCtrl_SetTouch();
             return TRUE;
         }
+#ifdef HOST
+        if (catalogPressed) {
+            if (Pocket_FindEmpty() < 0) {
+                Snd_PlaySe(0x2a);
+            } else {
+                TalkRequest_AddMenu(9);
+                sMenuMode = 0x3e;
+                gHostCatalogAnywhere = TRUE;
+                MenuCtrl_SetButtons();
+            }
+            return TRUE;
+        }
+#endif
         k = gPad[1];
         if (k & 4) {
             TalkRequest_AddMenu(0);

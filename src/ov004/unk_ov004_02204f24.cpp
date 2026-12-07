@@ -399,6 +399,10 @@ extern char *sFtrGlowMatNames[3];
 extern char *sFtrVisNodeNames[4];
 extern ActorProfile sFtrActorProfile;
 extern s16 sFtrPreviewYaw;
+#ifdef HOST
+extern BOOL gHostFtrPreviewOnly;
+extern "C" s32 WorldCurve_ToCurved(VecFx32 *out, const VecFx32 *in);
+#endif
 extern s16 sFtrPreviewPitch;
 extern char sFtrArcPathBuf[0x28];
 extern char sFtrTexPathBuf[0x28];
@@ -1468,6 +1472,12 @@ void FtrActor::setupFromSpawnArg() {
         } else {
             p1 = gCameraEye;
             p2 = gCameraLookAt;
+#ifdef HOST
+            if (gHostFtrPreviewOnly) {  // (the town draws its world bent: the camera's points, bent as it draws them)
+                WorldCurve_ToCurved(&p1, &p1);
+                WorldCurve_ToCurved(&p2, &p2);
+            }
+#endif
             Vec_Sub(&r, &p2, &p1);
             Vec_SafeNormalize(&r);
             s32 qz = func_01ffcb0c(r.z, 0x4000);

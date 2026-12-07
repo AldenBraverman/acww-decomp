@@ -23,6 +23,15 @@ void frontend_init(const char *argv0) {
 
 AcwwShm *frontend_shm(void) { return sShm; }
 
+// the Catalog button (keys bit 12) went down since the game last asked: it opens the catalog anywhere
+// (unk_0206e54c.cpp; the game runs slower than VBlank, so a press is kept until it is read)
+static u32 sCatalogNow, sCatalogPressed;
+int host_catalog_pressed(void) {
+    int r = (int)sCatalogPressed;
+    sCatalogPressed = 0;
+    return r;
+}
+
 // scripted keys for headless runs: ACWW_KEYS="frame:frames:mask;..." (mask: the bits of AcwwShm.keys, hex)
 static u32 scripted_keys(void) {
     static const char *spec;
@@ -57,6 +66,9 @@ void frontend_frame(void) {
         xy = (u16)(0x2000 | (~k & 0x0c00));
     }
     u32 sk = scripted_keys();
+    u32 catalog = ((sShm ? sShm->keys : 0) | sk) >> 12 & 1;
+    if (catalog && !sCatalogNow) sCatalogPressed = 1;
+    sCatalogNow = catalog;
     keyinput &= (u16)~(sk & 0x3ff);
     xy &= (u16)~(sk & 0x0c00);
     *(u16 *)host_io(0x04000130) = keyinput;

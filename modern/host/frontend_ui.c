@@ -13,7 +13,7 @@
 
 #include "frontend_ui.h"
 
-enum { W = 256, H = 384, NACT = 12, NLINES = NACT + 2 };
+enum { W = 256, H = 384, NACT = 13, NLINES = NACT + 2 };
 static const struct { const char *name; uint32_t bit; SDL_Scancode key; SDL_GameControllerButton pad; } kActions[NACT] = {
     {"A", 1u << 0, SDL_SCANCODE_X, SDL_CONTROLLER_BUTTON_B},  // (the face buttons by position: right = A)
     {"B", 1u << 1, SDL_SCANCODE_Z, SDL_CONTROLLER_BUTTON_A},
@@ -27,6 +27,7 @@ static const struct { const char *name; uint32_t bit; SDL_Scancode key; SDL_Game
     {"DOWN", 1u << 7, SDL_SCANCODE_DOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN},
     {"LEFT", 1u << 5, SDL_SCANCODE_LEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT},
     {"RIGHT", 1u << 4, SDL_SCANCODE_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
+    {"CATALOG", 1u << 12, SDL_SCANCODE_C, SDL_CONTROLLER_BUTTON_LEFTSTICK},
 };
 static SDL_Scancode sKey[NACT];
 static SDL_GameControllerButton sPad[NACT];

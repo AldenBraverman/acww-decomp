@@ -49,6 +49,10 @@ class TextLabel;
 
 
 
+#ifdef HOST
+extern "C" BOOL gHostCatalogAnywhere;
+#define Catalog_HasItem(c, i) (gHostCatalogAnywhere || Catalog_HasItem(c, i))
+#endif
 extern "C" {
 extern u8 gFieldSceneKind;
 extern u16 gPad[];
@@ -262,8 +266,17 @@ static inline BOOL Both() {
     return FALSE;
 }
 
+#ifdef HOST
+extern "C" void HostFtrPreview_Start(void);
+extern "C" BOOL HostFtrPreview_Ready(void);
+extern "C" void HostFtrPreview_Stop(void);
+#endif
+
 static inline BOOL Unk_ov142_02293b34_IsOne() {
     if (gFieldSceneKind == 1) return TRUE;
+#ifdef HOST
+    if (HostFtrPreview_Ready()) return TRUE;  // (anywhere: the town's preview)
+#endif
     return FALSE;
 }
 
@@ -277,6 +290,9 @@ extern "C" void *data_ov142_02294d10[2];
 extern "C" CatalogMenu *CatalogMenu_Create() { return new CatalogMenu(); }
 
 BOOL CatalogMenu::onCreate() {
+#ifdef HOST
+    if (gHostCatalogAnywhere && gFieldSceneKind == 0) HostFtrPreview_Start();
+#endif
     initCatalog();
     transitionState = 0;
     setPhase(0);
@@ -284,6 +300,9 @@ BOOL CatalogMenu::onCreate() {
 }
 
 BOOL CatalogMenu::onDelete() {
+#ifdef HOST
+    HostFtrPreview_Stop();
+#endif
     ((MenuLauncher *)ProcBase_GetParent(this))->onChildClosed();
     releaseResources();
     return TRUE;
@@ -1481,7 +1500,7 @@ BOOL CatalogMenu::selectItem(u32 a, s32 b) {
         clearFlags(0x20);
         orderButtonPal = 6;
         BOOL t;
-        if (gFieldSceneKind == 1) {
+        if (Unk_ov142_02293b34_IsOne()) {
             t = TRUE;
         } else {
             t = FALSE;
@@ -1496,7 +1515,11 @@ BOOL CatalogMenu::selectItem(u32 a, s32 b) {
         u16 v = *getTabItemPtr(b);
         tmp = 0xfff1;
         tmp = v;
+#ifdef HOST
+        if (!gHostCatalogAnywhere && Item_TestInfoFlag4((u16 *)&tmp)) {  // (anywhere: not-for-sale items too)
+#else
         if (Item_TestInfoFlag4((u16 *)&tmp)) {
+#endif
             drawNotSellingLabel();
             orderButtonPal = 6;
             clearFlags(0x20);
@@ -1506,7 +1529,7 @@ BOOL CatalogMenu::selectItem(u32 a, s32 b) {
             orderButtonPal = 5;
         }
         BOOL t;
-        if (gFieldSceneKind == 1) {
+        if (Unk_ov142_02293b34_IsOne()) {
             t = TRUE;
         } else {
             t = FALSE;

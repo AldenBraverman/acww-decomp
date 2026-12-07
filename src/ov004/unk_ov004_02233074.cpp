@@ -53,6 +53,11 @@
 #include "proto/ov004/unk_ov004_02233074.h"
 #include "proto/ov004/unk_ov004_02235fd0.h"
 #include "proto/main/unk_0204cc1c.h"
+#ifdef HOST
+#include "proto/main/unk_0202e840.h"
+#include "proto/main/unk_020a427c.h"
+extern "C" void HostOverlay_Load(unsigned id);
+#endif
 
 
 
@@ -349,6 +354,9 @@ extern "C" u8 sFtrMgrSaleMode;
 extern "C" u8 sFtrMgrTvSoundEnabled;
 extern "C" u16 sFtrMgrCycleCounter;
 extern "C" FurnitureManager *sFurnitureManager;
+#ifdef HOST
+extern BOOL gHostFtrPreviewOnly;
+#endif
 
 
 static inline BOOL Unk_ov004_02234f30_Is37(FtrActor *m) {
@@ -400,9 +408,32 @@ BOOL FurnitureManager::onCreate() {
     }
     FtrMoveAnim_Load(&moveAnim);
     FtrPreviewer_GetInstance()->allocBuffers();
+#ifdef HOST
+    if (!gHostFtrPreviewOnly)  // (in the town: only the catalog's preview, none of the map's items)
+#endif
     FtrMgr_SpawnAllFromMap(this);
     return TRUE;
 }
+
+#ifdef HOST
+// Host: the catalog-anywhere's 3D preview in the town. The room overlay's furniture manager runs there with room for
+// the two preview actors only; the catalog starts it when it opens and stops it when it closes.
+BOOL gHostFtrPreviewOnly;
+
+extern "C" void HostFtrPreview_Start(void) {
+    if (gHostFtrPreviewOnly || sFurnitureManager != 0) return;
+    HostOverlay_Load(4);  // (the room overlay isn't loaded in the town: fresh variables, as at its load)
+    gHostFtrPreviewOnly = TRUE;
+    if (GameProc_CreateChild(0xc5, gActorDefaultParent, 0, 0) == NULL) gHostFtrPreviewOnly = FALSE;
+}
+
+extern "C" BOOL HostFtrPreview_Ready(void) { return gHostFtrPreviewOnly && sFurnitureManager != 0; }
+
+extern "C" void HostFtrPreview_Stop(void) {
+    if (!HostFtrPreview_Ready()) return;
+    ProcBase_RequestDelete((ProcBase *)sFurnitureManager);  // (its preview actors are its children)
+}
+#endif
 
 // @0x2235d7c unk_02235984.cpp
 BOOL FurnitureManager::onExecute() {
@@ -443,6 +474,9 @@ BOOL FurnitureManager::onDelete() {
     sFurnitureManager = 0;
     FtrContactSet_GetInstance()->clear();
     sFtrActorHeap.destroy();
+#ifdef HOST
+    gHostFtrPreviewOnly = FALSE;
+#endif
     return TRUE;
 }
 
@@ -3321,6 +3355,9 @@ extern "C" s32 FtrMgr_PickFurnitureComment(u32 key) {
 
 // @0x2234af8 unk_02234774.cpp
 extern "C" u32 FtrMgr_GetMaxFurniture() {
+#ifdef HOST
+    if (gHostFtrPreviewOnly) return 2;
+#endif
     return Scene_GetMaxFurniture(Scene_GetCurrent());
 }
 
