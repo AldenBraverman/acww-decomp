@@ -38,6 +38,9 @@
 #include "proto/main/unk_02039b6c.h"
 #include "proto/main/unk_0204c318.h"
 #include "proto/main/unk_020407fc.h"
+#ifdef HOST
+extern "C" char *getenv(const char *);
+#endif
 #include "proto/main/unk_02063904.h"
 #include "proto/main/unk_02096c10.h"
 #include "proto/main/unk_020b0774.h"
@@ -301,7 +304,12 @@ void SaveData::setupContinue() {
     if (Scene_GetCurrent() == 6) {
         if (VillagerStates_GetBirthdayVisitor() == -1) {
             if (a->testFlag(0x23) == 0) {
-                if (a->testFlag(2) != 0) {
+                if (a->testFlag(2) != 0
+#ifdef HOST
+                    // ACWW_NO_RESETTI: forgive a session that ended without saving (no reset count, no visit)
+                    && !getenv("ACWW_NO_RESETTI")
+#endif
+                ) {
                     ((PlayerSpNpcRecord *)a->getSpNpcRecord())->addResetCount();
                     TownSessionState_GetResettiFlag(TownSessionState_Get())->set(1);
                 }
